@@ -124,7 +124,7 @@ export function Contact() {
       ref={root}
       className="overflow-hidden bg-background py-14 text-text lg:py-20"
     >
-      <Container className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <Container className="grid items-center justify-items-center gap-10 lg:grid-cols-2 lg:gap-16">
         <div data-contact="copy">
           <p className="flex items-center gap-3 text-sm text-accent-ink">
             <Diamond className="h-2.5 w-2.5" />
@@ -147,7 +147,10 @@ export function Contact() {
             تواصل معنا لمناقشة احتياجاتك القانونية والتعرف على الإجراءات
             المناسبة لحماية حقوقك ومصالحك.
           </p>
-          <div data-contact="action" className="contact-cta mt-8">
+          <div
+            data-contact="action"
+            className="contact-cta mt-8 text-center md:text-right"
+          >
             <Button
               href={createWhatsAppUrl(site.messages.general)}
               magnetic
@@ -169,7 +172,7 @@ export function Contact() {
 
         <div
           data-contact="profile"
-          className="flex w-full max-w-md flex-col items-center lg:ms-auto"
+          className="flex w-full max-w-md flex-col items-center justify-center lg:ms-auto"
         >
           {portrait ? (
             <div

@@ -3,7 +3,7 @@
 import { ClipboardCheck, Files, MessagesSquare, Route, Send } from "lucide-react";
 import { useRef } from "react";
 import { workProcess } from "@/data/workProcess";
-import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
+import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { Container } from "@/components/ui/Container";
 import { Diamond } from "@/components/ui/Diamond";
 import type { ProcessStep } from "@/types";
@@ -21,18 +21,50 @@ export function WorkProcess() {
 
   useGSAP(
     () => {
-      if (prefersReducedMotion()) return;
+      const mobileList = () => root.current?.querySelector<HTMLElement>("[data-process='mobile']");
+
+      const placeMobileLine = () => {
+        const list = mobileList();
+        const rail = list?.querySelector<HTMLElement>("[data-process-rail]");
+        const markers = list ? gsap.utils.toArray<HTMLElement>("[data-process-marker]", list) : [];
+        if (!list || !rail || markers.length < 2) return false;
+
+        const bounds = list.getBoundingClientRect();
+        if (bounds.height === 0) return false;
+
+        const first = markers[0].getBoundingClientRect();
+        const last = markers[markers.length - 1].getBoundingClientRect();
+        const start = first.top + first.height / 2 - bounds.top;
+        const end = last.top + last.height / 2 - bounds.top;
+        const center = first.left + first.width / 2 - bounds.left;
+
+        gsap.set(rail, {
+          top: start,
+          height: Math.max(0, end - start),
+          left: center,
+          xPercent: -50,
+          width: 2,
+        });
+        return true;
+      };
+
+      if (prefersReducedMotion()) {
+        const apply = () => {
+          if (!placeMobileLine()) return;
+          const line = mobileList()?.querySelector("[data-process-line='mobile']");
+          if (line) gsap.set(line, { scaleY: 1 });
+        };
+        apply();
+        window.addEventListener("resize", apply);
+        return () => window.removeEventListener("resize", apply);
+      }
 
       const media = gsap.matchMedia();
 
-      const build = (selector: string, vertical: boolean) => {
-        const steps = gsap.utils.toArray<HTMLElement>(selector);
-        const line = vertical
-          ? root.current?.querySelector("[data-process-line='mobile']")
-          : root.current?.querySelector("[data-process-line='desktop']");
-        const trigger = vertical
-          ? root.current?.querySelector("[data-process='mobile']")
-          : root.current?.querySelector("[data-process='desktop']");
+      media.add("(min-width: 1024px)", () => {
+        const steps = gsap.utils.toArray<HTMLElement>("[data-process='desktop'] [data-process-step]");
+        const line = root.current?.querySelector("[data-process-line='desktop']");
+        const trigger = root.current?.querySelector("[data-process='desktop']");
         if (!line || !trigger || steps.length === 0) return;
 
         let current = -1;
@@ -40,18 +72,16 @@ export function WorkProcess() {
           const index = progress <= 0.02 ? -1 : Math.min(steps.length - 1, Math.floor(progress * steps.length));
           if (index === current) return;
           current = index;
-          steps.forEach((step, stepIndex) => {
-            step.classList.toggle("is-active", stepIndex === index);
-          });
+          steps.forEach((step, stepIndex) => step.classList.toggle("is-active", stepIndex === index));
         };
 
         gsap.fromTo(
           line,
-          vertical ? { scaleY: 0 } : { scaleX: 0 },
+          { scaleX: 0 },
           {
-            ...(vertical ? { scaleY: 1 } : { scaleX: 1 }),
+            scaleX: 1,
             ease: "none",
-            transformOrigin: vertical ? "center top" : "right center",
+            transformOrigin: "right center",
             scrollTrigger: {
               trigger,
               start: "top 72%",
@@ -63,22 +93,104 @@ export function WorkProcess() {
         );
 
         gsap.from(steps, {
-          y: vertical ? 18 : 26,
+          y: 26,
           stagger: 0.12,
           duration: 0.7,
           ease: "power3.out",
           scrollTrigger: { trigger, start: "top 78%", once: true },
         });
-      };
+      });
 
-      media.add("(min-width: 1024px)", () => build("[data-process='desktop'] [data-process-step]", false));
-      media.add("(max-width: 1023px)", () => build("[data-process='mobile'] [data-process-step]", true));
+      media.add("(max-width: 1023px)", () => {
+        const list = mobileList();
+        const rail = list?.querySelector<HTMLElement>("[data-process-rail]");
+        const line = list?.querySelector("[data-process-line='mobile']");
+        const steps = list ? gsap.utils.toArray<HTMLElement>("[data-process-step]", list) : [];
+        if (!list || !rail || !line || steps.length === 0) return;
+
+        let alive = true;
+        const onRefreshInit = () => placeMobileLine();
+        ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
+        placeMobileLine();
+
+        let current = -1;
+        const mark = (progress: number) => {
+          const index = Math.min(steps.length - 1, Math.max(0, Math.floor(progress * (steps.length - 1) + 1e-4)));
+          if (index === current) return;
+          current = index;
+          steps.forEach((step, stepIndex) => {
+            const active = stepIndex === index;
+            step.classList.toggle("is-active", active);
+            const marker = step.querySelector("[data-process-marker]");
+            if (!marker) return;
+            gsap.to(marker, {
+              backgroundColor: active ? "#C6A15B" : "#141414",
+              color: active ? "#141414" : "#C6A15B",
+              borderColor: "#C6A15B",
+              duration: 0.4,
+              ease: "power2.out",
+              overwrite: "auto",
+            });
+          });
+        };
+
+        gsap.fromTo(
+          line,
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            ease: "none",
+            transformOrigin: "center top",
+            scrollTrigger: {
+              trigger: rail,
+              start: "top 68%",
+              end: "bottom 46%",
+              scrub: 0.45,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => mark(self.progress),
+            },
+          },
+        );
+
+        steps.forEach((step) => {
+          const marker = step.querySelector("[data-process-marker]");
+          const bits = step.querySelectorAll("[data-process-reveal]");
+          if (marker) {
+            gsap.from(marker, {
+              autoAlpha: 0,
+              duration: 0.5,
+              ease: "power2.out",
+              scrollTrigger: { trigger: step, start: "top 88%", once: true },
+            });
+          }
+          if (bits.length) {
+            gsap.from(bits, {
+              x: 18,
+              autoAlpha: 0,
+              stagger: 0.1,
+              duration: 0.55,
+              ease: "power3.out",
+              clearProps: "transform",
+              scrollTrigger: { trigger: step, start: "top 86%", once: true },
+            });
+          }
+        });
+
+        document.fonts?.ready.then(() => {
+          if (alive) ScrollTrigger.refresh();
+        });
+
+        return () => {
+          alive = false;
+          ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
+        };
+      });
     },
     { scope: root },
   );
 
   return (
-    <section id="process" ref={root} className="relative overflow-hidden bg-primary py-16 text-ivory lg:py-28">
+    <section id="process" ref={root} className="relative overflow-hidden bg-primary pt-16 pb-24 text-ivory lg:py-28">
       <div data-section-rule className="gold-rule absolute inset-x-0 top-0" />
       <Container>
         <p className="flex items-center gap-3 text-sm text-accent">
@@ -104,14 +216,13 @@ export function WorkProcess() {
           </ol>
         </div>
 
-        <ol data-process="mobile" className="relative mt-12 space-y-8 lg:hidden">
-          <div className="absolute top-0 bottom-0 w-1 bg-accent/55" style={{ insetInlineStart: "3.35rem" }}>
+        <ol data-process="mobile" className="relative mt-10 flex flex-col gap-9 pl-16 lg:hidden">
+          <div data-process-rail className="pointer-events-none absolute z-0 w-0.5" aria-hidden="true">
+            <div className="absolute inset-0 bg-accent/35" />
             <div data-process-line="mobile" className="absolute inset-0 origin-top bg-accent" />
           </div>
           {workProcess.map((step) => (
-            <li key={step.id} data-process-step className="process-step relative ps-40">
-              <StepBody step={step} compact />
-            </li>
+            <MobileStep key={step.id} step={step} />
           ))}
         </ol>
       </Container>
@@ -120,29 +231,46 @@ export function WorkProcess() {
 }
 
 function Step({ step }: { step: ProcessStep }) {
+  const Icon = icons[step.icon];
+
   return (
     <li data-process-step className="process-step relative text-center">
-      <StepBody step={step} />
+      <div className="process-index relative z-10 mx-auto flex h-28 w-28 items-center justify-center border border-accent bg-primary font-display text-4xl text-accent">
+        {step.number}
+      </div>
+      <Icon className="process-icon mx-auto mt-7 h-12 w-12 text-accent" aria-hidden="true" />
+      <h3 className="process-title font-display mt-4 text-[1.45rem] leading-snug">{step.title}</h3>
+      <p className="mt-3 px-1 text-base leading-8 text-ivory/78">{step.description}</p>
     </li>
   );
 }
 
-function StepBody({ step, compact = false }: { step: ProcessStep; compact?: boolean }) {
+function MobileStep({ step }: { step: ProcessStep }) {
   const Icon = icons[step.icon];
 
   return (
-    <>
-      <div
-        className={`process-index relative z-10 flex h-28 w-28 items-center justify-center border border-accent bg-primary font-display text-4xl text-accent ${
-          compact ? "absolute top-0" : "mx-auto"
-        }`}
-        style={compact ? { insetInlineStart: 0 } : undefined}
-      >
-        {step.number}
+    <li data-process-step className="process-step relative grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-4">
+      <div className="flex justify-center">
+        <div
+          data-process-marker
+          className="process-index relative z-10 flex h-12 w-12 items-center justify-center border border-accent bg-primary font-display text-[19px] leading-none text-accent"
+        >
+          {step.number}
+        </div>
       </div>
-      <Icon className={`process-icon h-12 w-12 text-accent ${compact ? "mt-1" : "mx-auto mt-7"}`} aria-hidden="true" />
-      <h3 className={`process-title font-display text-[1.45rem] leading-snug ${compact ? "mt-3" : "mt-4"}`}>{step.title}</h3>
-      <p className={`mt-3 text-base leading-8 text-ivory/78 ${compact ? "" : "px-1"}`}>{step.description}</p>
-    </>
+      <div className="min-w-0 pt-2 text-start">
+        <div className="flex items-center gap-2.5">
+          <span data-process-reveal className="inline-flex shrink-0">
+            <Icon className="process-icon h-6 w-6 text-accent" aria-hidden="true" />
+          </span>
+          <h3 data-process-reveal className="process-title font-display text-[19px] leading-snug">
+            {step.title}
+          </h3>
+        </div>
+        <p data-process-reveal className="mt-1.5 text-[15px] leading-[1.8] text-ivory/78">
+          {step.description}
+        </p>
+      </div>
+    </li>
   );
 }
