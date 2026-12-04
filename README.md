@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# مكتب اللواء أحمد رمزي للمحاماة والاستشارات القانونية
 
-## Getting Started
+موقع تعريفي عربي ثابت، جاهز للرفع على استضافة Hostinger المشتركة.
 
-First, run the development server:
+## التشغيل المحلي
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+يفتح الموقع على `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## تعديل المحتوى
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+كل البيانات القابلة للتعديل موجودة خارج واجهة الصفحات:
 
-## Learn More
+- `src/config/site.ts`: اسم المكتب، الشعار، النطاق، الهاتف، واتساب، البريد، العنوان، ساعات العمل، وروابط التواصل.
+- `src/data/team.ts`: أسماء الفريق ومناصبهم وصورهم. اتركوا المصفوفة فارغة إلى حين اعتماد البيانات الرسمية.
+- `src/data/services.ts`: الخدمات القانونية ونصوص نافذة التفاصيل.
+- `src/data/advantages.ts` و`src/data/workProcess.ts`: قسم «لماذا نحن» وآلية العمل.
 
-To learn more about Next.js, take a look at the following resources:
+رقم الواتساب يُكتب في `site.contact.whatsapp` بالأرقام الدولية دون علامات، مثل `2010XXXXXXX`. بعد إضافته تعمل كل أزرار الطلب والزر العائم من المكان نفسه. إذا بقي الحقل فارغًا لا تُعرض روابط تواصل غير مفعّلة.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+النطاق الرسمي يُكتب في `site.url`. عند تركه فارغًا لا يُنشر رابط أساسي وهمي في بيانات الصفحة.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## التحقق قبل الرفع
 
-## Deploy on Vercel
+```bash
+npm run lint
+npm run typecheck
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+ينتج الأمر الأخير مجلد `out/`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## الرفع إلى Hostinger
+
+1. نفّذ أوامر التحقق والبناء أعلاه.
+2. افتح مدير الملفات في Hostinger.
+3. ارفع **محتويات** مجلد `out/` إلى `public_html`، لا ترفع المجلد نفسه كطبقة إضافية.
+4. تأكد أن الصفحة الرئيسية هي `index.html`، وأن ملف `.htaccess` رُفع معه حتى تعمل صفحة الخطأ `404.html`.
+
+الموقع لا يحتاج إلى خادم Node.js بعد البناء. لا توجد قواعد بيانات ولا مسارات واجهة برمجية أثناء التشغيل.
